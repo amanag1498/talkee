@@ -85,7 +85,7 @@ class GreedyGameService
     public function winningStrategyMode(): string
     {
         $mode = strtolower(trim((string) config('games.greedy.winning_strategy_mode', 'probability')));
-        return in_array($mode, ['random', 'minimum_liability', 'highest_liability', 'probability', 'exposure_guard'], true)
+        return in_array($mode, ['random', 'minimum_bet', 'highest_bet', 'minimum_liability', 'highest_liability', 'probability', 'exposure_guard'], true)
             ? $mode
             : 'probability';
     }
@@ -676,7 +676,7 @@ class GreedyGameService
             }
 
             $bets = $lockedRound->bets;
-            $winner = $this->determineWinningPot($lockedRound, $bets);
+            $winner = $this->determineWinningPot($bets);
             $multipliers = $this->potMultipliers();
             $winningMultiplier = $multipliers[$winner];
 
@@ -747,23 +747,17 @@ class GreedyGameService
         return $round;
     }
 
-    private function determineWinningPot(GreedyRound $round, Collection $bets): string
+    private function determineWinningPot(Collection $bets): string
     {
-        $totals = [
-            'A' => (int) $round->total_bet_a,
-            'B' => (int) $round->total_bet_b,
-            'C' => (int) $round->total_bet_c,
-            'D' => (int) $round->total_bet_d,
-        ];
-        $liabilities = $this->potLiabilities($totals);
+        $liabilities = $this->potLiabilities($bets);
 
         if ($bets->isEmpty()) {
             return $this->weightedPotFromSectors();
         }
 
         return match ($this->winningStrategyMode()) {
-            'minimum_liability' => collect($liabilities)->sort()->keys()->first(),
-            'highest_liability' => collect($liabilities)->sortDesc()->keys()->first(),
+            'minimum_bet', 'minimum_liability' => collect($liabilities)->sort()->keys()->first(),
+            'highest_bet', 'highest_liability' => collect($liabilities)->sortDesc()->keys()->first(),
             'exposure_guard' => $this->exposureGuardPot($liabilities),
             'probability' => $this->weightedPotFromSectors(),
             default => self::POTS[random_int(0, count(self::POTS) - 1)],
@@ -996,15 +990,14 @@ class GreedyGameService
         ];
     }
 
-    private function potLiabilities(array $totals): array
+    private function potLiabilities(Collection $bets): array
     {
-        $multipliers = $this->potMultipliers();
-        return [
-            'A' => $totals['A'] * $multipliers['A'],
-            'B' => $totals['B'] * $multipliers['B'],
-            'C' => $totals['C'] * $multipliers['C'],
-            'D' => $totals['D'] * $multipliers['D'],
-        ];
+        $liabilities = array_fill_keys(self::POTS, 0);
+        foreach ($bets as $bet) {
+            $liabilities[$bet->pot] += (int) $bet->amount * (int) $bet->multiplier;
+        }
+
+        return $liabilities;
     }
 
     private function normalizeAdminReportWindow(array $filters): array

@@ -121,6 +121,40 @@ class TeenPattiFinancialAccountingTest extends TestCase
         $this->assertSame(1200, (int) Wallet::query()->where('user_id', $user->id)->value('balance'));
     }
 
+    public function test_minimum_bet_selects_the_lowest_payout_liability(): void
+    {
+        config()->set('games.teen_patti.winning_strategy_mode', 'minimum_bet');
+        $round = $this->openRound();
+        $service = app(TeenPattiService::class);
+        foreach (['A' => 100, 'B' => 50, 'C' => 75] as $pot => $amount) {
+            $user = User::factory()->create();
+            Wallet::query()->where('user_id', $user->id)->update(['balance' => 1000]);
+            $service->placeBet($user, $pot, $amount, 'tp-minimum-'.$pot);
+        }
+
+        $settled = $service->settleRound($round->fresh());
+
+        $this->assertSame('B', $settled->winning_pot);
+        $this->assertSame('minimum_bet', $settled->winning_strategy);
+    }
+
+    public function test_highest_bet_selects_the_highest_payout_liability(): void
+    {
+        config()->set('games.teen_patti.winning_strategy_mode', 'highest_bet');
+        $round = $this->openRound();
+        $service = app(TeenPattiService::class);
+        foreach (['A' => 100, 'B' => 50, 'C' => 75] as $pot => $amount) {
+            $user = User::factory()->create();
+            Wallet::query()->where('user_id', $user->id)->update(['balance' => 1000]);
+            $service->placeBet($user, $pot, $amount, 'tp-highest-'.$pot);
+        }
+
+        $settled = $service->settleRound($round->fresh());
+
+        $this->assertSame('A', $settled->winning_pot);
+        $this->assertSame('highest_bet', $settled->winning_strategy);
+    }
+
     public function test_treasury_affordable_strategy_excludes_pots_that_would_overdraw_treasury(): void
     {
         config()->set('games.teen_patti.winning_strategy_mode', 'treasury_affordable');
