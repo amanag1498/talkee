@@ -162,7 +162,7 @@ class SevenUpDownAdminController extends Controller
         ]);
 
         $before = $bet->toArray();
-        $refunded = $this->seven_up_down->refundBet($bet, $data['note'] ?? null);
+        $refunded = $this->seven_up_down->refundBet($bet, $data['note'] ?? null, (int) $request->user()->id);
         $this->audits->log(
             'games',
             'seven_up_down_bet_refunded',

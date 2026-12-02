@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Services\SharedGames\Game as SharedGame;
+use App\Services\SharedGames\LocalGames;
+
 use App\Models\SevenUpDownBet;
 use App\Models\SevenUpDownFinancialAccount;
 use App\Models\SevenUpDownFinancialLedgerEntry;
@@ -132,6 +135,12 @@ class SevenUpDownService
 
     public function snapshotForUser(User $user): array
     {
+        if (SharedGame::Lucky7->shared()) {
+            abort_unless($this->enabled(), 403, 'Lucky 7 is currently unavailable.');
+
+            return app(LocalGames::class)->snapshot(SharedGame::Lucky7, $this->publicSettings(), $user);
+        }
+
         if (! $this->enabled()) {
             throw new HttpException(403, 'Lucky 7 is currently unavailable.');
         }
@@ -151,6 +160,10 @@ class SevenUpDownService
 
     public function publicRoundSnapshot(): array
     {
+        if (SharedGame::Lucky7->shared() && $this->enabled()) {
+            return ['ok' => true, 'enabled' => true, ...app(LocalGames::class)->snapshot(SharedGame::Lucky7, $this->publicSettings())];
+        }
+
         if (! $this->enabled()) {
             return ['ok' => false, 'enabled' => false];
         }
@@ -170,6 +183,10 @@ class SevenUpDownService
 
     public function historyPayload(int $limit = 10): array
     {
+        if (SharedGame::Lucky7->shared()) {
+            return array_slice(app(LocalGames::class)->snapshot(SharedGame::Lucky7, $this->publicSettings())['history'], 0, $limit);
+        }
+
         return SevenUpDownRound::query()
             ->whereIn('status', ['settled', 'cancelled'])
             ->latest('id')
@@ -182,6 +199,12 @@ class SevenUpDownService
 
     public function placeBet(User $user, string $pot, int $amount, ?string $idempotencyKey = null): array
     {
+        if (SharedGame::Lucky7->shared()) {
+            abort_unless($this->enabled(), 403, 'Lucky 7 is currently unavailable.');
+
+            return app(LocalGames::class)->placeBet(SharedGame::Lucky7, $user, $pot, $amount, $idempotencyKey, $this->publicSettings());
+        }
+
         if (! $this->enabled()) {
             throw new HttpException(403, 'Lucky 7 is currently unavailable.');
         }
@@ -298,7 +321,7 @@ class SevenUpDownService
 
     public function adminDashboardPayload(): array
     {
-        $round = $this->enabled() ? $this->resolveCurrentRound(createIfIdle: false) : null;
+        $round = $this->enabled() && ! SharedGame::Lucky7->shared() ? $this->resolveCurrentRound(createIfIdle: false) : null;
 
         return [
             'settings' => $this->publicSettings(),
@@ -428,6 +451,8 @@ class SevenUpDownService
 
     public function tick(?SevenUpDownRound $round = null): ?SevenUpDownRound
     {
+        abort_if(SharedGame::Lucky7->shared() && $round === null, 409, 'Use the shared game worker.');
+
         if (! $this->enabled()) {
             throw new HttpException(403, 'Lucky 7 is currently unavailable.');
         }
@@ -441,6 +466,8 @@ class SevenUpDownService
 
     public function reconcileRound(SevenUpDownRound $round): array
     {
+        abort_if(data_get($round->meta, 'shared'), 409, 'This round is managed by the shared engine.');
+
         $refreshed = DB::transaction(function () use ($round) {
             /** @var SevenUpDownRound $lockedRound */
             $lockedRound = SevenUpDownRound::query()
@@ -497,8 +524,12 @@ class SevenUpDownService
         ];
     }
 
-    public function refundBet(SevenUpDownBet $bet, ?string $note = null): SevenUpDownBet
+    public function refundBet(SevenUpDownBet $bet, ?string $note = null, ?int $actorId = null): SevenUpDownBet
     {
+        if (data_get($bet->meta, 'shared')) {
+            return app(LocalGames::class)->refund(SharedGame::Lucky7, $bet, $note, $actorId);
+        }
+
         return DB::transaction(function () use ($bet, $note) {
             /** @var SevenUpDownBet $lockedBet */
             $lockedBet = SevenUpDownBet::query()
@@ -579,6 +610,8 @@ class SevenUpDownService
 
     public function ensureCurrentRound(): SevenUpDownRound
     {
+        abort_if(SharedGame::Lucky7->shared(), 409, 'Use the shared game worker.');
+
         if (! $this->enabled()) {
             throw new HttpException(403, 'Lucky 7 is currently unavailable.');
         }
@@ -610,6 +643,8 @@ class SevenUpDownService
 
     public function pruneIdleRounds(int $hours = 24): int
     {
+        abort_if(SharedGame::Lucky7->shared(), 409, 'Shared round history is retained.');
+
         $cutoff = now()->subHours(max(1, $hours));
 
         return SevenUpDownRound::query()
@@ -674,6 +709,8 @@ class SevenUpDownService
 
     public function refreshRoundState(SevenUpDownRound $round): SevenUpDownRound
     {
+        abort_if(data_get($round->meta, 'shared'), 409, 'This round is managed by the shared engine.');
+
         $now = CarbonImmutable::now();
 
         if ($round->status === 'open' && $now->greaterThanOrEqualTo($round->locks_at)) {
@@ -701,6 +738,8 @@ class SevenUpDownService
 
     public function settleRound(SevenUpDownRound $round): SevenUpDownRound
     {
+        abort_if(data_get($round->meta, 'shared'), 409, 'This round is managed by the shared engine.');
+
         return DB::transaction(function () use ($round) {
             /** @var SevenUpDownRound $lockedRound */
             $lockedRound = SevenUpDownRound::query()->with(['bets.user', 'bets.walletTransaction'])->whereKey($round->id)->lockForUpdate()->firstOrFail();
@@ -769,6 +808,8 @@ class SevenUpDownService
 
     private function createRound(CarbonImmutable $startsAt): SevenUpDownRound
     {
+        abort_if(SharedGame::Lucky7->shared(), 409, 'Use the shared game worker.');
+
         $lockAt = $startsAt->addSeconds(max(1, $this->roundDurationSeconds() - $this->bettingLockSeconds()));
         $endsAt = $startsAt->addSeconds($this->roundDurationSeconds());
         $displayUntil = $endsAt->addSeconds($this->resultDisplaySeconds());

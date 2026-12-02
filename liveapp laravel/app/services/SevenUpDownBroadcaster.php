@@ -11,7 +11,7 @@ class SevenUpDownBroadcaster
 {
     public const CHANNEL = 'games:seven_up_down:events';
 
-    public static function broadcast(string $event, array $payload = []): void
+    public static function broadcast(string $event, array $payload = []): bool
     {
         try {
             Redis::publish(self::CHANNEL, json_encode([
@@ -19,11 +19,15 @@ class SevenUpDownBroadcaster
                 'at' => now()->toIso8601String(),
                 ...$payload,
             ]));
+
+            return true;
         } catch (Throwable $e) {
             Log::warning('Lucky 7 broadcast failed', [
                 'event' => $event,
                 'error' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 

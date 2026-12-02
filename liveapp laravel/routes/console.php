@@ -517,3 +517,5 @@ Artisan::command('timezone:reverse-legacy-ist-shift {before} {--minutes=330} {--
 
     return self::SUCCESS;
 })->purpose('Reverse a mistaken legacy IST shift by subtracting minutes from DATETIME and TIMESTAMP values inside the derived reversal window');
+
+require __DIR__.'/shared-games-console.php';
