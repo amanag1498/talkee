@@ -11,7 +11,7 @@ class TeenPattiBroadcaster
 {
     public const CHANNEL = 'games:teen_patti:events';
 
-    public static function broadcast(string $event, array $payload = []): void
+    public static function broadcast(string $event, array $payload = []): bool
     {
         try {
             Redis::publish(self::CHANNEL, json_encode([
@@ -19,11 +19,15 @@ class TeenPattiBroadcaster
                 'at' => now()->toIso8601String(),
                 ...$payload,
             ]));
+
+            return true;
         } catch (Throwable $e) {
             Log::warning('Teen Patti broadcast failed', [
                 'event' => $event,
                 'error' => $e->getMessage(),
             ]);
+
+            return false;
         }
     }
 

@@ -33,9 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('live-rooms:remind-hosts --lead-minutes=2')->everyMinute()->withoutOverlapping();
         $schedule->command('live-rooms:sync-redis')->everyTenMinutes()->withoutOverlapping();
         $schedule->command('live-rooms:reconcile')->hourly()->withoutOverlapping();
-        $schedule->command('teen-patti:tick')->everyMinute()->withoutOverlapping();
-        $schedule->command('teen-patti:reconcile --limit=5')->everyFiveMinutes()->withoutOverlapping();
-        $schedule->command('teen-patti:prune-idle --hours=24')->dailyAt('03:15')->withoutOverlapping();
+        $schedule->command('teen-patti:tick')->everyMinute()->skip(fn () => \App\Services\SharedGames\Game::TeenPatti->shared())->withoutOverlapping();
+        $schedule->command('teen-patti:reconcile --limit=5')->everyFiveMinutes()->skip(fn () => \App\Services\SharedGames\Game::TeenPatti->shared())->withoutOverlapping();
+        $schedule->command('teen-patti:prune-idle --hours=24')->dailyAt('03:15')->skip(fn () => \App\Services\SharedGames\Game::TeenPatti->shared())->withoutOverlapping();
         $schedule->command('greedy:tick')->everyMinute()->withoutOverlapping();
         $schedule->command('greedy:reconcile --limit=5')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('greedy:prune-idle --hours=24')->dailyAt('03:20')->withoutOverlapping();

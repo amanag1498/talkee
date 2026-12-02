@@ -133,7 +133,7 @@ class TeenPattiAdminController extends Controller
             'note' => 'nullable|string|max:500',
         ]);
 
-        $refunded = $this->teenPatti->refundBet($bet, $data['note'] ?? null);
+        $refunded = $this->teenPatti->refundBet($bet, $data['note'] ?? null, (int) $request->user()->id);
 
         return back()->with('ok', "Bet #{$refunded->id} refunded successfully.");
     }

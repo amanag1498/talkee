@@ -881,6 +881,10 @@ callsNs.use(makeAuthMiddleware('/calls'));
 const gamesNs = io.of('/games');
 gamesNs.use(makeAuthMiddleware('/games'));
 
+const { createSnapshotTracker, safeSnapshot, walletRefreshEvent } = require('./shared-game-snapshots');
+const teenPattiSnapshots = createSnapshotTracker();
+const sevenUpDownSnapshots = createSnapshotTracker();
+
 let teenPattiSnapshotCache = null;
 let teenPattiSnapshotHash = '';
 let greedySnapshotCache = null;
@@ -897,20 +901,39 @@ function hashTeenPattiSnapshot(payload) {
 }
 
 async function fetchTeenPattiSnapshotInternal(force = false) {
+  const sequence = teenPattiSnapshots.begin();
   await getAppConfig();
   if (!featureEnabled('teen_patti_enabled')) {
     teenPattiSnapshotCache = null;
     teenPattiSnapshotHash = '';
+    teenPattiSnapshots.reset();
     return null;
   }
+
+  const expireCache = (time = Date.now()) => {
+    const snapshot = safeSnapshot(teenPattiSnapshotCache, time);
+    if (snapshot !== teenPattiSnapshotCache) {
+      teenPattiSnapshotCache = snapshot;
+      teenPattiSnapshotHash = hashTeenPattiSnapshot(snapshot);
+      gamesNs.emit('teen_patti:snapshot', snapshot);
+    }
+
+    return snapshot;
+  };
+  expireCache();
 
   try {
     const { data } = await api.get('/ws/games/teen-patti/snapshot', {
       headers: internalApiHeaders(),
     });
-    const payload = data && typeof data === 'object' ? data : null;
+    const payload = safeSnapshot(data && typeof data === 'object' ? data : null);
     if (!payload?.ok) {
-      return null;
+      return Number.isSafeInteger(teenPattiSnapshotCache?.shared_snapshot_version) && teenPattiSnapshots.canClose(sequence)
+        ? expireCache(Infinity)
+        : null;
+    }
+    if (!teenPattiSnapshots.accept(payload, sequence)) {
+      return safeSnapshot(teenPattiSnapshotCache);
     }
     const nextHash = hashTeenPattiSnapshot(payload);
     const changed = force || nextHash !== teenPattiSnapshotHash;
@@ -924,7 +947,7 @@ async function fetchTeenPattiSnapshotInternal(force = false) {
     return payload;
   } catch (e) {
     console.error('[games][ERR]', nowISO(), `teen patti snapshot fetch failed: ${e.message}`);
-    return teenPattiSnapshotCache;
+    return expireCache();
   }
 }
 
@@ -969,30 +992,57 @@ async function fetchGreedySnapshotInternal(force = false) {
 }
 
 async function fetchSevenUpDownSnapshotInternal(force = false) {
+  const sequence = sevenUpDownSnapshots.begin();
   await getAppConfig();
   if (!featureEnabled('seven_up_down_enabled')) {
     sevenUpDownSnapshotCache = null;
     sevenUpDownSnapshotHash = '';
+    sevenUpDownSnapshots.reset();
     return null;
   }
+
+  const expireCache = (time = Date.now()) => {
+    const snapshot = safeSnapshot(sevenUpDownSnapshotCache, time);
+    if (snapshot !== sevenUpDownSnapshotCache) {
+      sevenUpDownSnapshotCache = snapshot;
+      sevenUpDownSnapshotHash = hashTeenPattiSnapshot(snapshot);
+      gamesNs.to('game:seven_up_down').emit('seven_up_down:snapshot', snapshot);
+    }
+
+    return snapshot;
+  };
+  expireCache();
 
   try {
     const { data } = await api.get('/ws/games/seven-up-down/snapshot', {
       headers: internalApiHeaders(),
     });
-    const payload = data && typeof data === 'object' ? data : null;
-    if (!payload?.ok) return null;
+    const payload = safeSnapshot(data && typeof data === 'object' ? data : null);
+    if (!payload?.ok) {
+      return Number.isSafeInteger(sevenUpDownSnapshotCache?.shared_snapshot_version) && sevenUpDownSnapshots.canClose(sequence)
+        ? expireCache(Infinity)
+        : null;
+    }
+    if (!sevenUpDownSnapshots.accept(payload, sequence)) {
+      return safeSnapshot(sevenUpDownSnapshotCache);
+    }
+    const walletRefresh = walletRefreshEvent(payload, sevenUpDownSnapshotCache || {});
     const nextHash = hashTeenPattiSnapshot(payload);
     const changed = force || nextHash !== sevenUpDownSnapshotHash;
     sevenUpDownSnapshotCache = payload;
     sevenUpDownSnapshotHash = nextHash;
+
     if (changed) {
       gamesNs.to('game:seven_up_down').emit('seven_up_down:snapshot', payload);
     }
+
+    if (walletRefresh) {
+      gamesNs.to('game:seven_up_down').emit('seven_up_down:round_settled', walletRefresh);
+    }
     return payload;
   } catch (e) {
-    console.error('[games][ERR]', nowISO(), `Lucky 7 snapshot fetch failed: ${e.message}`);
-    return sevenUpDownSnapshotCache;
+    console.error('[games][ERR]', nowISO(), `7 up 7 down snapshot fetch failed: ${e.message}`);
+    return expireCache();
   }
 }
 
@@ -2304,7 +2354,13 @@ gamesNs.on('connection', (socket) => {
 
     socket.join('game:seven_up_down');
     const snapshot = await fetchSevenUpDownSnapshotInternal(true);
-    if (snapshot) socket.emit('seven_up_down:snapshot', snapshot);
+    if (snapshot) {
+      socket.emit('seven_up_down:snapshot', snapshot);
+      const walletRefresh = walletRefreshEvent(snapshot);
+      if (walletRefresh) {
+        socket.emit('seven_up_down:round_settled', walletRefresh);
+      }
+    }
   });
 
   socket.on('games:seven_up_down:unsubscribe', () => {

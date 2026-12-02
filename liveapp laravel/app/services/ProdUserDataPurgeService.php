@@ -110,6 +110,8 @@ class ProdUserDataPurgeService
 
     public function purge(int $keepUserId = 1): array
     {
+        $this->assertNoSharedGameActivity();
+
         $plan = $this->plan($keepUserId);
 
         $this->withoutForeignKeyChecks(function () use ($keepUserId): void {
@@ -174,6 +176,8 @@ class ProdUserDataPurgeService
 
     public function resetAutoIncrements(int $keepUserId = 1): array
     {
+        $this->assertNoSharedGameActivity();
+
         $plan = $this->autoIncrementResetPlan($keepUserId);
 
         if (! $this->supportsAutoIncrementReset()) {
@@ -192,6 +196,14 @@ class ProdUserDataPurgeService
         }
 
         return $plan;
+    }
+
+    private function assertNoSharedGameActivity(): void
+    {
+        if (SharedGames\Game::TeenPatti->shared() || SharedGames\Game::Lucky7->shared()
+            || (Schema::hasTable('shared_game_local_bets') && DB::table('shared_game_local_bets')->exists())) {
+            throw new \RuntimeException('Shared game bet references must be retained for reconciliation.');
+        }
     }
 
     private function scopedDeleteCounts(int $keepUserId): array
