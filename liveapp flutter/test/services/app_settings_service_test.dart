@@ -2,6 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:liveapp/services/app_settings_service.dart';
 
 void main() {
+  test('Dashboard is visible by default and can be hidden by app config', () {
+    AppPlatformFeatureFlags flags(Map<String, dynamic> features) =>
+        AppSettingsPayload.fromJson({'features': features}).features;
+
+    expect(flags({}).dashboardEnabled, isTrue);
+    expect(flags({'dashboard_enabled': false}).dashboardEnabled, isFalse);
+    expect(flags({'dashboard_enabled': true}).dashboardEnabled, isTrue);
+  });
+
   group('AppSettingsPayload premium theme variant parsing', () {
     test('reads valid premium_theme_variant from app-config payload', () {
       final payload = AppSettingsPayload.fromJson({

@@ -1,5 +1,6 @@
 // lib/modules/home/views/home_view.dart
 import 'dart:ui' show ImageFilter;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -70,7 +71,9 @@ class _HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<_HomeShell> {
   final _page = PageController();
-  int _index = 0;
+  _HomeTab _selectedTab = _HomeTab.rooms;
+  List<_HomeTab> _visibleTabs = const [];
+  bool _syncingPages = false;
   bool _handlingExitPrompt = false;
   bool _fortuneDialogVisible = false;
   String? _fortuneAutoOpenDate;
@@ -142,15 +145,22 @@ class _HomeShellState extends State<_HomeShell> {
     final tokens = _tokens();
 
     return Obx(() {
-      final tabs = _buildTabs(appSettings, _index);
-      final safeIndex = _index.clamp(0, tabs.length - 1);
-      if (safeIndex != _index) {
+      final tabs = _buildTabs(appSettings);
+      final visibleTabs = tabs.map((tab) => tab.id).toList(growable: false);
+      final selectedIndex = visibleTabs.indexOf(_selectedTab);
+      final safeIndex = selectedIndex < 0 ? 0 : selectedIndex;
+      _selectedTab = visibleTabs[safeIndex];
+
+      if (!listEquals(_visibleTabs, visibleTabs)) {
+        _visibleTabs = visibleTabs;
+        // The selected tab may now occupy a different PageView index.
+        _syncingPages = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          setState(() => _index = safeIndex);
+          if (!mounted || !identical(_visibleTabs, visibleTabs)) return;
           if (_page.hasClients) {
-            _page.jumpToPage(safeIndex);
+            _page.jumpToPage(visibleTabs.indexOf(_selectedTab));
           }
+          _syncingPages = false;
         });
       }
 
@@ -184,14 +194,27 @@ class _HomeShellState extends State<_HomeShell> {
               Positioned.fill(
                 top: kToolbarHeight + mq.padding.top,
                 bottom: 0,
-                child: PageView(
+                child: PageView.custom(
                   controller: _page,
                   physics: const BouncingScrollPhysics(),
                   onPageChanged: (i) {
-                    if (i != _index) Haptics.selection();
-                    setState(() => _index = i);
+                    if (_syncingPages || tabs[i].id == _selectedTab) return;
+                    Haptics.selection();
+                    setState(() => _selectedTab = tabs[i].id);
                   },
-                  children: tabs.map((tab) => tab.page).toList(growable: false),
+                  childrenDelegate: SliverChildBuilderDelegate(
+                    (context, i) => KeyedSubtree(
+                      key: ValueKey(tabs[i].id),
+                      child: tabs[i].pageBuilder(i == safeIndex),
+                    ),
+                    childCount: tabs.length,
+                    findChildIndexCallback: (key) {
+                      final index = visibleTabs.indexOf(
+                        (key as ValueKey<_HomeTab>).value,
+                      );
+                      return index < 0 ? null : index;
+                    },
+                  ),
                 ),
               ),
               Positioned(
@@ -211,6 +234,7 @@ class _HomeShellState extends State<_HomeShell> {
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: CapsuleOrbNavBar(
+                      key: ObjectKey(_visibleTabs),
                       items: tabs
                           .map(
                             (tab) =>
@@ -219,8 +243,8 @@ class _HomeShellState extends State<_HomeShell> {
                           .toList(growable: false),
                       currentIndex: safeIndex,
                       onChanged: (i) {
-                        if (i != _index) HapticFeedback.selectionClick();
-                        setState(() => _index = i);
+                        if (i != safeIndex) HapticFeedback.selectionClick();
+                        setState(() => _selectedTab = tabs[i].id);
                         _page.animateToPage(
                           i,
                           duration: const Duration(milliseconds: 420),
@@ -366,66 +390,54 @@ class _HomeShellState extends State<_HomeShell> {
     );
   }
 
-  List<_HomeTabSpec> _buildTabs(AppSettingsService settings, int currentIndex) {
-    final tabs = <_HomeTabSpec>[];
-
-    void addTab({
-      required IconData icon,
-      required String label,
-      required Widget Function(bool isActive) pageBuilder,
-    }) {
-      final tabIndex = tabs.length;
-      tabs.add(
+  List<_HomeTabSpec> _buildTabs(AppSettingsService settings) {
+    return [
+      if (settings.videoRoomsEnabled || settings.audioRoomsEnabled)
         _HomeTabSpec(
-          icon: icon,
-          label: label,
-          page: pageBuilder(currentIndex == tabIndex),
+          id: _HomeTab.rooms,
+          icon: Icons.meeting_room_rounded,
+          label: 'Rooms',
+          pageBuilder: (_) => const RoomsPage(bottomPadding: 120),
         ),
-      );
-    }
-
-    if (settings.videoRoomsEnabled || settings.audioRoomsEnabled) {
-      addTab(
-        icon: Icons.meeting_room_rounded,
-        label: 'Rooms',
-        pageBuilder: (_) => const RoomsPage(bottomPadding: 120),
-      );
-    }
-    if (settings.hostCallingEnabled) {
-      addTab(
-        icon: Icons.people_alt_rounded,
-        label: 'Live Users',
-        pageBuilder: (_) => const LiveUsersView(),
-      );
-    }
-
-    addTab(
-      icon: Icons.workspace_premium_rounded,
-      label: 'Dashboard',
-      pageBuilder:
-          (isActive) => DashboardPage(bottomPadding: 120, isActive: isActive),
-    );
-
-    addTab(
-      icon: Icons.tune_rounded,
-      label: 'Settings',
-      pageBuilder: (_) => const SettingsPage(bottomPadding: 120),
-    );
-
-    return tabs;
+      if (settings.hostCallingEnabled)
+        _HomeTabSpec(
+          id: _HomeTab.liveUsers,
+          icon: Icons.people_alt_rounded,
+          label: 'Live Users',
+          pageBuilder: (_) => const LiveUsersView(),
+        ),
+      if (settings.dashboardEnabled)
+        _HomeTabSpec(
+          id: _HomeTab.dashboard,
+          icon: Icons.workspace_premium_rounded,
+          label: 'Dashboard',
+          pageBuilder: (isActive) =>
+              DashboardPage(bottomPadding: 120, isActive: isActive),
+        ),
+      _HomeTabSpec(
+        id: _HomeTab.settings,
+        icon: Icons.tune_rounded,
+        label: 'Settings',
+        pageBuilder: (_) => const SettingsPage(bottomPadding: 120),
+      ),
+    ];
   }
 }
 
+enum _HomeTab { rooms, liveUsers, dashboard, settings }
+
 class _HomeTabSpec {
   const _HomeTabSpec({
+    required this.id,
     required this.icon,
     required this.label,
-    required this.page,
+    required this.pageBuilder,
   });
 
+  final _HomeTab id;
   final IconData icon;
   final String label;
-  final Widget page;
+  final Widget Function(bool isActive) pageBuilder;
 }
 
 /* ───────────────────────── AppBar ───────────────────────── */

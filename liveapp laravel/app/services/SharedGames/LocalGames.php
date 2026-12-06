@@ -315,7 +315,10 @@ class LocalGames
             if ($state['version'] < $row->version) {
                 return;
             }
-            if ($state['version'] === (int) $row->version && $row->snapshot !== '{}') {
+            $hasDisplayAmounts = isset($state['round']['display_amounts']);
+            $storedSnapshot = $this->decode($row->snapshot);
+            if ($state['version'] === (int) $row->version && $row->snapshot !== '{}'
+                && (! $hasDisplayAmounts || ($storedSnapshot['has_display_amounts'] ?? false))) {
                 DB::table('shared_game_local_states')->where('game', $game->value)->update(['synced_at' => now()]);
 
                 return;
@@ -328,11 +331,13 @@ class LocalGames
                 'activated_at' => $row->activated_at ?? ($round ? now() : null),
                 'snapshot' => json_encode([
                     'paused' => $state['paused'], 'round' => $round, 'history' => $history,
+                    'has_display_amounts' => $hasDisplayAmounts,
                     'round_settings' => $round ? [
                         'round_duration_seconds' => $state['round']['rules']['duration'],
                         'betting_lock_seconds' => $state['round']['rules']['lock'],
                         'result_display_seconds' => $state['round']['rules']['display'],
                         'winning_strategy_mode' => $state['round']['rules']['mode'],
+                        'fake_bets_enabled' => ! empty($state['round']['rules']['fake_totals']),
                     ] : [],
                 ], JSON_THROW_ON_ERROR),
             ]);
@@ -371,11 +376,19 @@ class LocalGames
 
         $model = $game->roundModel();
         $local = $model::query()->updateOrCreate(['round_key' => $round['round_key']], $data);
+        $realTotals = $round['display_amounts'] ?? $totals;
+        $fakeTotals = array_replace(array_fill_keys($game->pots(), 0), $rules['fake_totals'] ?? []);
+        $displayTotals = [];
+        foreach ($realTotals as $pot => $amount) {
+            $data['total_bet_'.strtolower($pot)] = $amount;
+            $displayTotals[$pot] = $amount + $fakeTotals[$pot];
+        }
+
         $payload = [
             'id' => $local->id, ...$data,
             'phase' => match ($round['status']) { 'open' => 'betting', 'settled' => 'result', default => $round['status'] },
-            'display_until' => $data['meta']['display_until'], 'real_totals' => $totals, 'totals' => $totals,
-            'fake_totals' => array_fill_keys($game->pots(), 0), 'viewer_bets' => [],
+            'display_until' => $data['meta']['display_until'], 'real_totals' => $realTotals, 'totals' => $displayTotals,
+            'fake_totals' => $fakeTotals, 'viewer_bets' => [],
             'participant_count' => $round['participant_count'],
             'payout_multiplier' => $rules['multipliers']['A'] ?? null,
             'pot_multipliers' => $rules['multipliers'], 'outcome_weights' => $rules['weights'],

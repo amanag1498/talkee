@@ -83,7 +83,9 @@ Route::middleware(['auth:sanctum','throttle:240,1'])->group(function () {
     Route::get('/profile/frames/shop', [ProfileController::class, 'shopFrames']);
     Route::get('/profile/users/{user}', [ProfileController::class, 'publicShow']);
     Route::get('/profile/host-earnings-report', [ProfileController::class, 'hostEarningsReport']);
-    Route::get('/dashboard/leaderboards', [DashboardLeaderboardController::class, 'index'])->withoutMiddleware('throttle:60,1')->middleware('throttle:240,1');
+    Route::get('/dashboard/leaderboards', [DashboardLeaderboardController::class, 'index'])
+        ->withoutMiddleware('throttle:60,1')
+        ->middleware(['throttle:240,1', 'feature_enabled:dashboard_enabled']);
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::post('/profile/avatar', [ProfileController::class, 'avatar']);
     Route::post('/profile/frames/equip', [ProfileController::class, 'equipFrame']);
