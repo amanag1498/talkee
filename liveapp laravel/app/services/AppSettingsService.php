@@ -42,6 +42,13 @@ class AppSettingsService
             'default' => false,
             'hint' => 'Signals clients that a mandatory upgrade flow should be enforced.',
         ],
+        'app_features.dashboard_enabled' => [
+            'label' => 'Show Dashboard Page',
+            'type' => 'boolean',
+            'group' => 'general',
+            'default' => true,
+            'hint' => 'Shows the Dashboard tab in the Android and iOS apps.',
+        ],
         'app_features.demo_login_enabled' => [
             'label' => 'Demo Account Login',
             'type' => 'boolean',
@@ -798,6 +805,7 @@ class AppSettingsService
 
         return [
             'audio_rooms_enabled' => (bool) config('app_features.platform.android.audio_rooms_enabled', true),
+            'dashboard_enabled' => (bool) config('app_features.dashboard_enabled', true),
             'video_rooms_enabled' => (bool) config('app_features.platform.android.video_rooms_enabled', true),
             'pk_battles_enabled' => (bool) config('app_features.platform.android.pk_battles_enabled', true),
             'gifts_enabled' => (bool) config('app_features.platform.android.gifts_enabled', true),

@@ -279,6 +279,9 @@ class AppSettingsService extends GetxService with WidgetsBindingObserver {
 
   bool get audioRoomsEnabled =>
       payload.value?.features.audioRoomsEnabled ?? true;
+  bool get dashboardEnabled =>
+      payload.value?.features.dashboardEnabled ?? true;
+
   bool get videoRoomsEnabled =>
       payload.value?.features.videoRoomsEnabled ?? true;
   bool get pkBattlesEnabled => payload.value?.features.pkBattlesEnabled ?? true;
@@ -409,10 +412,14 @@ class AppSettingsService extends GetxService with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(syncDailyActivity());
+      unawaited(_refreshAfterResume());
     }
   }
 
+  Future<void> _refreshAfterResume() async {
+    await refresh();
+    await syncDailyActivity();
+  }
 }
 
 class AppSettingsPayload {
@@ -639,6 +646,7 @@ class AppHostGoalSettings {
 
 class AppPlatformFeatureFlags {
   const AppPlatformFeatureFlags({
+    this.dashboardEnabled = true,
     required this.audioRoomsEnabled,
     required this.videoRoomsEnabled,
     required this.pkBattlesEnabled,
@@ -656,7 +664,8 @@ class AppPlatformFeatureFlags {
   });
 
   const AppPlatformFeatureFlags.enabled()
-    : audioRoomsEnabled = true,
+    : dashboardEnabled = true,
+      audioRoomsEnabled = true,
       videoRoomsEnabled = true,
       pkBattlesEnabled = true,
       giftsEnabled = true,
@@ -672,6 +681,7 @@ class AppPlatformFeatureFlags {
       videoRoomGamesEnabled = false;
 
   final bool audioRoomsEnabled;
+  final bool dashboardEnabled;
   final bool videoRoomsEnabled;
   final bool pkBattlesEnabled;
   final bool giftsEnabled;
@@ -695,6 +705,7 @@ class AppPlatformFeatureFlags {
     }
 
     return AppPlatformFeatureFlags(
+      dashboardEnabled: toBool(json['dashboard_enabled'], fallback: true),
       audioRoomsEnabled: toBool(
         json['audio_rooms_enabled'],
         fallback: true,

@@ -10,7 +10,9 @@ class EnsureFeatureEnabled
 {
     public function handle(Request $request, Closure $next, string $featureKey)
     {
-        $configKey = "app_features.platform.android.{$featureKey}";
+        $configKey = $featureKey === 'dashboard_enabled'
+            ? 'app_features.dashboard_enabled'
+            : "app_features.platform.android.{$featureKey}";
         if (!(bool) config($configKey, true)) {
             return response()->json([
                 'ok' => false,
@@ -48,6 +50,7 @@ class EnsureFeatureEnabled
     {
         return match ($featureKey) {
             'audio_rooms_enabled' => 'Audio rooms are currently unavailable.',
+            'dashboard_enabled' => 'Dashboard is currently unavailable.',
             'video_rooms_enabled' => 'Video rooms are currently unavailable.',
             'pk_battles_enabled' => 'PK battles are currently unavailable.',
             'gifts_enabled' => 'Gifts are currently unavailable.',
