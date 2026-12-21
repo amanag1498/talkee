@@ -49,6 +49,15 @@ class AppSettingsService
             'default' => true,
             'hint' => 'Shows the Dashboard tab in the Android and iOS apps.',
         ],
+        'app_features.dashboard_leaderboard_limit' => [
+            'label' => 'Dashboard Leaderboard Size',
+            'type' => 'string',
+            'group' => 'general',
+            'default' => '10',
+            'options' => ['3', '10'],
+            'option_labels' => ['3' => 'Top 3', '10' => 'Top 10'],
+            'hint' => 'Sets how many users, hosts, and agencies can appear in each app leaderboard.',
+        ],
         'app_features.demo_login_enabled' => [
             'label' => 'Demo Account Login',
             'type' => 'boolean',

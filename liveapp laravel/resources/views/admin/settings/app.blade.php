@@ -68,7 +68,7 @@
                                 value="{{ $option }}"
                                 @selected(old($key, $values[$key] ?? $definition['default'] ?? null) === $option)
                               >
-                                {{ ucfirst($option) }}
+                                {{ $definition['option_labels'][$option] ?? ucfirst($option) }}
                               </option>
                             @endforeach
                           </select>
