@@ -20,12 +20,15 @@ class DashboardLeaderboardController extends Controller
             'limit' => 'nullable|integer|min:1|max:100',
         ]);
 
+        $maximum = config('app_features.dashboard_leaderboard_limit') === '3' ? 3 : 10;
+        $limit = min((int) ($data['limit'] ?? $maximum), $maximum);
+
         return response()->json([
             'ok' => true,
             'data' => $this->leaderboards->payload(
                 $data['type'] ?? 'all',
                 $data['period'] ?? 'weekly',
-                (int) ($data['limit'] ?? 10),
+                $limit,
             ),
         ]);
     }

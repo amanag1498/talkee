@@ -64,4 +64,58 @@ class DashboardVisibilityTest extends TestCase
             }
         }
     }
+
+    public function test_admin_can_switch_leaderboard_size_and_cap_client_requests(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $member = User::factory()->create();
+        User::factory()->count(10)->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.settings.app.edit'))
+            ->assertOk()
+            ->assertSee('Dashboard Leaderboard Size')
+            ->assertSee('Top 3')
+            ->assertSee('Top 10');
+
+        $payload = [];
+        foreach (AppSettingsService::APP_DEFINITIONS as $key => $definition) {
+            data_set($payload, $key, $definition['default']);
+        }
+
+        $url = '/api/dashboard/leaderboards';
+        Sanctum::actingAs($member);
+        $this->getJson($url)->assertOk()->assertJsonCount(10, 'data.users_alltime');
+
+        foreach ([3, 10] as $limit) {
+            $payload['app_features']['dashboard_leaderboard_limit'] = (string) $limit;
+            $this->actingAs($admin, 'web')
+                ->put(route('admin.settings.app.update'), $payload)
+                ->assertRedirect(route('admin.settings.app.edit'))
+                ->assertSessionHasNoErrors();
+
+            $this->assertDatabaseHas('app_settings', [
+                'key' => 'app_features.dashboard_leaderboard_limit',
+                'value' => (string) $limit,
+            ]);
+            app(AppSettingsService::class)->loadAppSettingsIntoConfig();
+
+            Sanctum::actingAs($member);
+            foreach (['android', 'ios'] as $platform) {
+                $this->getJson($url . '?limit=10', ['X-Client-Platform' => $platform])
+                    ->assertOk()
+                    ->assertJsonCount($limit, 'data.users_alltime');
+            }
+
+            $this->getJson($url . '?limit=100')->assertOk()->assertJsonCount($limit, 'data.users_alltime');
+            $this->getJson($url . '?limit=2')->assertOk()->assertJsonCount(2, 'data.users_alltime');
+        }
+
+        $payload['app_features']['dashboard_leaderboard_limit'] = '5';
+        $this->actingAs($admin, 'web')
+            ->put(route('admin.settings.app.update'), $payload)
+            ->assertSessionHasErrors('app_features.dashboard_leaderboard_limit');
+    }
 }
