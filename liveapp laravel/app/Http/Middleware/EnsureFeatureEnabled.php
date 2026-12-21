@@ -10,6 +10,20 @@ class EnsureFeatureEnabled
 {
     public function handle(Request $request, Closure $next, string $featureKey)
     {
+        // iOS clients never receive game access. Android retains its existing flags.
+        if (strtolower(trim((string) $request->header('X-Client-Platform'))) === 'ios'
+            && in_array($featureKey, [
+                'teen_patti_enabled', 'greedy_enabled', 'fortune_wheel_enabled',
+                'seven_up_down_enabled', 'video_room_games_enabled',
+            ], true)) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'FEATURE_DISABLED',
+                'feature' => $featureKey,
+                'message' => $this->messageFor($featureKey),
+            ], 403);
+        }
+
         $configKey = $featureKey === 'dashboard_enabled'
             ? 'app_features.dashboard_enabled'
             : "app_features.platform.android.{$featureKey}";

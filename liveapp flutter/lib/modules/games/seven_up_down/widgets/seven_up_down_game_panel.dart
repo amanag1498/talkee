@@ -849,7 +849,7 @@ class _SevenUpDownGamePanelState extends State<SevenUpDownGamePanel>
       'result' when _rolling => (
         'DICE ROLLING…',
         const Color(0xFFFFD45E),
-        Icons.casino_rounded,
+        Icons.grid_view_rounded,
       ),
       'result' when revealed => (
         'RESULT · ${round.diceTotal} · ${countdown}s',
@@ -1126,7 +1126,7 @@ class _SevenUpDownGamePanelState extends State<SevenUpDownGamePanel>
                     child: Icon(
                       won > 0
                           ? Icons.emoji_events_rounded
-                          : Icons.casino_rounded,
+                          : Icons.grid_view_rounded,
                       color: color,
                       size: 19,
                     ),

@@ -701,7 +701,7 @@ class AppSettingsService
         $this->updateSettings($validated, self::APP_DEFINITIONS, 'app_features');
     }
 
-    public function publicAppPayload(?User $user = null, ?ThemeUnlockService $themeUnlocks = null, ?int $appVersionCode = null): array
+    public function publicAppPayload(?User $user = null, ?ThemeUnlockService $themeUnlocks = null, ?int $appVersionCode = null, ?string $platform = null): array
     {
         $base = Cache::rememberForever(self::PUBLIC_APP_CONFIG_CACHE_KEY, function (): array {
             return [
@@ -718,6 +718,13 @@ class AppSettingsService
             ];
         });
         $featureFlags = $this->androidFeatureFlags($user);
+        if (strtolower(trim((string) $platform)) === 'ios') {
+            foreach (['teen_patti_enabled', 'greedy_enabled', 'fortune_wheel_enabled',
+                'fortune_wheel_visible_in_video_room_strip', 'seven_up_down_enabled',
+                'video_room_games_enabled'] as $gameFeature) {
+                $featureFlags[$gameFeature] = false;
+            }
+        }
 
         $themes = $themeUnlocks ?: app(ThemeUnlockService::class);
         $themeTokenService = app(ThemeTokenService::class);

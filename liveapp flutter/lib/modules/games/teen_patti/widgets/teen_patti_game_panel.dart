@@ -276,7 +276,7 @@ class _GamesList extends StatelessWidget {
                       ),
                     ),
                     const Icon(
-                      Icons.casino_rounded,
+                      Icons.grid_view_rounded,
                       color: Colors.white,
                       size: 40,
                     ),

@@ -10,6 +10,7 @@ import 'package:liveapp/services/auth_service.dart';
 import 'package:liveapp/services/storage_service.dart';
 
 import '../../../../app/theme/brand.dart';
+import '../../../../app/games/game_build.dart';
 import '../../../../app/widgets/animated_background.dart';
 import '../../../../app/widgets/talkee_logo.dart';
 import '../../../../app/routes/app_routes.dart';
@@ -87,7 +88,8 @@ class _HomeShellState extends State<_HomeShell> {
       if (Get.isRegistered<AppCallController>()) {
         Get.find<AppCallController>().ensureMinimizedCallOverlay();
       }
-      if (!Get.isRegistered<FortuneWheelPreloadService>()) return;
+      if (!gamesInBinary || !Get.isRegistered<FortuneWheelPreloadService>())
+        return;
       final fortune = Get.find<FortuneWheelPreloadService>();
       _fortuneSnapshotWorker = ever(
         fortune.snapshot,
@@ -111,10 +113,11 @@ class _HomeShellState extends State<_HomeShell> {
 
   void _scheduleFortuneWheelAutoOpen() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _fortuneDialogVisible) return;
+      if (!gamesInBinary || !mounted || _fortuneDialogVisible) return;
       if (!Get.isRegistered<FortuneWheelPreloadService>()) return;
       if (Get.isRegistered<AppCallController>() &&
-          Get.find<AppCallController>().hasActiveCall) return;
+          Get.find<AppCallController>().hasActiveCall)
+        return;
 
       final settings = Get.find<AppSettingsService>();
       final snapshot = Get.find<FortuneWheelPreloadService>().snapshot.value;
@@ -131,7 +134,7 @@ class _HomeShellState extends State<_HomeShell> {
   }
 
   Future<void> _openFortuneWheelDialog() async {
-    if (!mounted || _fortuneDialogVisible) return;
+    if (!gamesInBinary || !mounted || _fortuneDialogVisible) return;
     _fortuneDialogVisible = true;
     await showFortuneWheelDialog(context, freeSpinOnly: true);
     _fortuneDialogVisible = false;

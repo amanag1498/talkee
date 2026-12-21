@@ -33,6 +33,7 @@ import '../../../app/widgets/haptics.dart';
 import '../../../app/widgets/framed_avatar.dart';
 import '../../../app/widgets/keep_awake_scope.dart';
 import '../../../services/app_settings_service.dart';
+import '../../../app/games/game_build.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/live_rooms_ws_service.dart';
 import '../../games/fortune_wheel/widgets/fortune_wheel_panel.dart';
@@ -1924,10 +1925,10 @@ class _VideoCallPageState extends State<VideoCallPage>
     final showGiftInChatFooter = true;
 
     if (_isHost) {
-      if (_showTeenPattiInVideoRoom) {
+      if (_showGamesInVideoRoom) {
         actions.add(
           _FooterCircleAction(
-            icon: Icons.casino_rounded,
+            icon: Icons.grid_view_rounded,
             onTap: _openGamesSheet,
             accent: const Color(0xFFFFD966),
           ),
@@ -2021,9 +2022,9 @@ class _VideoCallPageState extends State<VideoCallPage>
               icon: Icons.cameraswitch_rounded,
               onTap: _flipCamera,
             ),
-            if (_showTeenPattiInVideoRoom)
+            if (_showGamesInVideoRoom)
               _FooterActionItem(
-                icon: Icons.casino_rounded,
+                icon: Icons.grid_view_rounded,
                 onTap: _openGamesSheet,
                 accent: const Color(0xFFFFD966),
               ),
@@ -2055,9 +2056,9 @@ class _VideoCallPageState extends State<VideoCallPage>
     const showGiftInChatFooter = true;
     final pending = _pendingRequestId != null && _requestStatus == 'pending';
     return <Widget>[
-      if (_showTeenPattiInVideoRoom)
+      if (_showGamesInVideoRoom)
         _ResponsiveChatInputAction(
-          icon: Icons.casino_rounded,
+          icon: Icons.grid_view_rounded,
           label: 'Games',
           compactLabel: 'Game',
           onTap: _openGamesSheet,
@@ -2093,9 +2094,10 @@ class _VideoCallPageState extends State<VideoCallPage>
     ];
   }
 
-  bool get _showTeenPattiInVideoRoom {
+  bool get _showGamesInVideoRoom {
     final settings = Get.find<AppSettingsService>();
-    return (settings.teenPattiEnabled ||
+    return gamesInBinary &&
+        (settings.teenPattiEnabled ||
             settings.greedyEnabled ||
             settings.sevenUpDownEnabled ||
             (settings.fortuneWheelEnabled &&
@@ -2104,12 +2106,12 @@ class _VideoCallPageState extends State<VideoCallPage>
   }
 
   Future<void> _openGamesSheet() async {
-    if (_gameSurfaceOpen) {
+    if (!gamesInBinary || _gameSurfaceOpen) {
       return;
     }
 
     await Get.find<AppSettingsService>().refresh();
-    if (!mounted || !_showTeenPattiInVideoRoom) {
+    if (!mounted || !_showGamesInVideoRoom) {
       return;
     }
 
