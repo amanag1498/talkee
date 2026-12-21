@@ -232,6 +232,36 @@ class AppFeatureFlagEnforcementTest extends TestCase
             ->assertJsonPath('feature', 'fortune_wheel_enabled');
     }
 
+    public function test_ios_game_flags_and_game_routes_stay_disabled_while_android_keeps_access(): void
+    {
+        Sanctum::actingAs($this->member);
+        UserGameAccess::query()->create([
+            'user_id' => $this->member->id,
+            'game_key' => GameAccessService::GAME_FORTUNE_WHEEL,
+            'granted_by' => $this->admin->id,
+        ]);
+
+        $this->withHeaders($this->androidHeaders())
+            ->getJson('/api/app-config')
+            ->assertOk()
+            ->assertJsonPath('data.features.fortune_wheel_enabled', true);
+
+        $iosHeaders = ['X-Client-Platform' => 'ios'];
+        $this->withHeaders($iosHeaders)
+            ->getJson('/api/app-config')
+            ->assertOk()
+            ->assertJsonPath('data.features.teen_patti_enabled', false)
+            ->assertJsonPath('data.features.greedy_enabled', false)
+            ->assertJsonPath('data.features.fortune_wheel_enabled', false)
+            ->assertJsonPath('data.features.fortune_wheel_visible_in_video_room_strip', false)
+            ->assertJsonPath('data.features.seven_up_down_enabled', false)
+            ->assertJsonPath('data.features.video_room_games_enabled', false);
+        $this->withHeaders($iosHeaders)
+            ->getJson('/api/games/fortune-wheel')
+            ->assertForbidden()
+            ->assertJsonPath('feature', 'fortune_wheel_enabled');
+    }
+
     private function androidHeaders(int $versionCode = 10): array
     {
         return [

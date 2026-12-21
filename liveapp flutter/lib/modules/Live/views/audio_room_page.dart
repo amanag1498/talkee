@@ -12,6 +12,7 @@ import '../../../app/widgets/haptics.dart';
 import '../../../app/widgets/framed_avatar.dart';
 import '../../../app/widgets/keep_awake_scope.dart';
 import '../../../services/app_settings_service.dart';
+import '../../../app/games/game_build.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/live_rooms_ws_service.dart';
 import '../../games/teen_patti/widgets/teen_patti_game_panel.dart';
@@ -3362,7 +3363,7 @@ class _AudioRoomPageState extends State<AudioRoomPage>
       Padding(
         padding: const EdgeInsets.only(right: 8),
         child: _ChatInputActionPill(
-          icon: Icons.casino_rounded,
+          icon: Icons.grid_view_rounded,
           tokens: _tokens,
           accent: const Color(0xFFFFD966),
           onTap: _openGamesSheet,
@@ -3376,7 +3377,8 @@ class _AudioRoomPageState extends State<AudioRoomPage>
 
   bool get _showGamesInRoom {
     final settings = Get.find<AppSettingsService>();
-    return (settings.teenPattiEnabled ||
+    return gamesInBinary &&
+        (settings.teenPattiEnabled ||
             settings.greedyEnabled ||
             settings.sevenUpDownEnabled ||
             (settings.fortuneWheelEnabled &&
@@ -3385,7 +3387,7 @@ class _AudioRoomPageState extends State<AudioRoomPage>
   }
 
   Future<void> _openGamesSheet() async {
-    if (_gamesSheetOpen) {
+    if (!gamesInBinary || _gamesSheetOpen) {
       return;
     }
 

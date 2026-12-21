@@ -79,6 +79,7 @@ import '../../modules/wallet/views/wallet_history_page.dart';
 
 import '../middleware/auth_middleware.dart';
 import 'app_routes.dart';
+import '../games/game_build.dart';
 
 class AppPages {
   static List<GetPage> pages(String baseUrl) {
@@ -129,8 +130,10 @@ class AppPages {
     );
     Get.put<ApplicationsApi>(ApplicationsApi(api), permanent: true);
     final walletApi = Get.put<WalletApi>(WalletApi(api), permanent: true);
-    Get.put<TeenPattiApi>(TeenPattiApi(api), permanent: true);
-    Get.put<GreedyApi>(GreedyApi(api), permanent: true);
+    if (gamesInBinary) {
+      Get.put<TeenPattiApi>(TeenPattiApi(api), permanent: true);
+      Get.put<GreedyApi>(GreedyApi(api), permanent: true);
+    }
     if (rechargePaymentProviderFor(AppSettingsService.currentPlatform) ==
         RechargePaymentProvider.appleInAppPurchase) {
       final applePurchases = Get.put<AppleInAppPurchaseService>(
@@ -148,18 +151,20 @@ class AppPages {
       );
     }
     Get.put<EntryPackApi>(EntryPackApi(api), permanent: true);
-    final fortuneWheelApi = Get.put<FortuneWheelApi>(
-      FortuneWheelApi(api),
-      permanent: true,
-    );
-    Get.put<FortuneWheelPreloadService>(
-      FortuneWheelPreloadService(
-        api: fortuneWheelApi,
-        settings: appSettings,
-        storage: storage,
-      ),
-      permanent: true,
-    );
+    if (gamesInBinary) {
+      final fortuneWheelApi = Get.put<FortuneWheelApi>(
+        FortuneWheelApi(api),
+        permanent: true,
+      );
+      Get.put<FortuneWheelPreloadService>(
+        FortuneWheelPreloadService(
+          api: fortuneWheelApi,
+          settings: appSettings,
+          storage: storage,
+        ),
+        permanent: true,
+      );
+    }
     Get.put<DashboardApi>(DashboardApi(api), permanent: true);
     Get.put<ThemesApi>(ThemesApi(api), permanent: true);
     Get.put<BannerService>(
@@ -194,11 +199,16 @@ class AppPages {
       fenix: true,
     );
     Get.lazyPut<RoomsSocketService>(() => RoomsSocketService(), fenix: true);
-    Get.lazyPut<TeenPattiSocketService>(
-      () => TeenPattiSocketService(),
-      fenix: true,
-    );
-    Get.lazyPut<GreedySocketService>(() => GreedySocketService(), fenix: true);
+    if (gamesInBinary) {
+      Get.lazyPut<TeenPattiSocketService>(
+        () => TeenPattiSocketService(),
+        fenix: true,
+      );
+      Get.lazyPut<GreedySocketService>(
+        () => GreedySocketService(),
+        fenix: true,
+      );
+    }
     Get.lazyPut<ProfileController>(
       () => ProfileController(
         api: Get.find<ProfileApi>(),

@@ -3,7 +3,7 @@ import Security
 import UIKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let deviceChannel = "com.techybugs.talkee/device"
   private let deviceIdAccount = "persistent-device-id"
 
@@ -12,33 +12,33 @@ import UIKit
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     application.isIdleTimerDisabled = true
-    GeneratedPluginRegistrant.register(with: self)
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
 
-    if let controller = window?.rootViewController as? FlutterViewController {
-      FlutterMethodChannel(
-        name: deviceChannel,
-        binaryMessenger: controller.binaryMessenger
-      ).setMethodCallHandler { [weak self] call, result in
-        guard call.method == "getDeviceId" else {
-          result(FlutterMethodNotImplemented)
-          return
-        }
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
-        do {
-          result(try self?.persistentDeviceId() ?? "")
-        } catch {
-          result(
-            FlutterError(
-              code: "DEVICE_ID_ERROR",
-              message: error.localizedDescription,
-              details: nil
-            )
+    FlutterMethodChannel(
+      name: deviceChannel,
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { [weak self] call, result in
+      guard call.method == "getDeviceId" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+
+      do {
+        result(try self?.persistentDeviceId() ?? "")
+      } catch {
+        result(
+          FlutterError(
+            code: "DEVICE_ID_ERROR",
+            message: error.localizedDescription,
+            details: nil
           )
-        }
+        )
       }
     }
-
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   private func persistentDeviceId() throws -> String {

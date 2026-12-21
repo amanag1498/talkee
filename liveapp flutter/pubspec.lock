@@ -856,12 +856,11 @@ packages:
     source: hosted
     version: "1.18.0"
   mime:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: mime
-      sha256: "41a20518f0cb1256669420fdba0cd90d21561e560ac240f26ef8322e45bb7ed6"
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/mime_no_game_component"
+      relative: true
+    source: path
     version: "2.0.0"
   mime_type:
     dependency: transitive

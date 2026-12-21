@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.1+12
+version: 1.0.1+14
 
 environment:
   sdk: ^3.7.2
@@ -76,6 +76,11 @@ dependencies:
   lottie: ^3.1.2
   # your existing: get, dio, etc.
 
+dependency_overrides:
+  # Remove the unused .atx game MIME entry from the App Store binary.
+  mime:
+    path: third_party/mime_no_game_component
+
 
 dev_dependencies:
   flutter_test:
@@ -130,8 +135,18 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
   assets:
-    - lib/modules/home/views/
-    - assets/games/teen_patti/
-    - assets/games/fortune_wheel/
-    - assets/games/seven_up_down/
-    - assets/images/animations/
+    - path: assets/games/teen_patti/
+      platforms:
+        - android
+    - path: assets/games/teen_patti/cards/
+      platforms:
+        - android
+    - path: assets/games/fortune_wheel/
+      platforms:
+        - android
+    - path: assets/games/seven_up_down/
+      platforms:
+        - android
+    - path: assets/images/animations/
+      platforms:
+        - android

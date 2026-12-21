@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../app/theme/brand.dart';
+import '../app/games/game_build.dart';
 import 'api_client.dart';
 import 'storage_service.dart';
 
@@ -295,17 +296,18 @@ class AppSettingsService extends GetxService with WidgetsBindingObserver {
   bool get hostCallingEnabled =>
       payload.value?.features.hostCallingEnabled ?? true;
   bool get teenPattiEnabled =>
-      payload.value?.features.teenPattiEnabled ?? false;
+      gamesInBinary && (payload.value?.features.teenPattiEnabled ?? false);
   bool get greedyEnabled =>
-      payload.value?.features.greedyEnabled ?? false;
+      gamesInBinary && (payload.value?.features.greedyEnabled ?? false);
   bool get fortuneWheelEnabled =>
-      payload.value?.features.fortuneWheelEnabled ?? false;
+      gamesInBinary && (payload.value?.features.fortuneWheelEnabled ?? false);
   bool get fortuneWheelVisibleInVideoRoomStrip =>
-      payload.value?.features.fortuneWheelVisibleInVideoRoomStrip ?? true;
+      gamesInBinary &&
+      (payload.value?.features.fortuneWheelVisibleInVideoRoomStrip ?? true);
   bool get sevenUpDownEnabled =>
-      payload.value?.features.sevenUpDownEnabled ?? false;
+      gamesInBinary && (payload.value?.features.sevenUpDownEnabled ?? false);
   bool get videoRoomGamesEnabled =>
-      payload.value?.features.videoRoomGamesEnabled ?? false;
+      gamesInBinary && (payload.value?.features.videoRoomGamesEnabled ?? false);
   AppHostGoalSettings get hostGoals =>
       payload.value?.hostGoals ?? const AppHostGoalSettings.defaults();
   bool get anyLiveCreationEnabled => audioRoomsEnabled || videoRoomsEnabled;
@@ -397,9 +399,6 @@ class AppSettingsService extends GetxService with WidgetsBindingObserver {
         'entry_effects_enabled': true,
         'wallet_recharge_enabled': true,
         'host_calling_enabled': true,
-        'teen_patti_enabled': false,
-        'greedy_enabled': false,
-        'video_room_games_enabled': false,
       },
     });
   }
@@ -735,27 +734,27 @@ class AppPlatformFeatureFlags {
         json['host_calling_enabled'],
         fallback: true,
       ),
-      teenPattiEnabled: toBool(
+      teenPattiEnabled: gamesInBinary && toBool(
         json['teen_patti_enabled'],
         fallback: false,
       ),
-      greedyEnabled: toBool(
+      greedyEnabled: gamesInBinary && toBool(
         json['greedy_enabled'],
         fallback: false,
       ),
-      fortuneWheelEnabled: toBool(
+      fortuneWheelEnabled: gamesInBinary && toBool(
         json['fortune_wheel_enabled'],
         fallback: false,
       ),
-      fortuneWheelVisibleInVideoRoomStrip: toBool(
+      fortuneWheelVisibleInVideoRoomStrip: gamesInBinary && toBool(
         json['fortune_wheel_visible_in_video_room_strip'],
         fallback: true,
       ),
-      sevenUpDownEnabled: toBool(
+      sevenUpDownEnabled: gamesInBinary && toBool(
         json['seven_up_down_enabled'],
         fallback: false,
       ),
-      videoRoomGamesEnabled: toBool(
+      videoRoomGamesEnabled: gamesInBinary && toBool(
         json['video_room_games_enabled'],
         fallback: false,
       ),

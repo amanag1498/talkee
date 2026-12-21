@@ -22,6 +22,7 @@ Route::get('/app-config', fn(Request $request, AppSettingsService $settings, The
         $request->user('sanctum'),
         $themes,
         (($code = (int) $request->header('X-App-Version-Code', 0)) > 0 ? $code : null),
+        $request->header('X-Client-Platform'),
     ),
 ]));
 Route::get('/app/settings', fn(Request $request, AppSettingsService $settings, ThemeUnlockService $themes) => response()->json([
@@ -30,6 +31,7 @@ Route::get('/app/settings', fn(Request $request, AppSettingsService $settings, T
         $request->user('sanctum'),
         $themes,
         (($code = (int) $request->header('X-App-Version-Code', 0)) > 0 ? $code : null),
+        $request->header('X-Client-Platform'),
     ),
 ]));
 Route::get('/banners', [BannerController::class, 'index']);
